@@ -39,6 +39,7 @@ ACTION_LABELS: dict[str, str] = {
     "user.delete": "Admin deleted a user",
     "group.create": "Created a group",
     "group.edit": "Edited a group",
+    "group.team_link": "Linked the group to a Codeforces team",
     "group.delete": "Deleted a group",
     "group.member_add": "Admin added a member",
     "group.member_remove": "Removed a member",

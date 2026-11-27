@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse
 from sqlalchemy.orm import Session
 
 from app import models, recommend as rec
-from app.auth import require_auth
+from app.auth import require_auth, require_admin
 from app.database import get_db
 from app.templating import make_templates
 from app.scraper import codeforces as cf
@@ -46,7 +46,7 @@ def _url(**params) -> str:
 @router.get("/debug", response_class=PlainTextResponse)
 async def recommend_debug(
     db: Session = Depends(get_db),
-    account=Depends(require_auth),
+    account=Depends(require_admin),  # it runs a live Codeforces fetch on every call
 ):
     """Diagnostic endpoint: shows cache state and runs one live prefetch."""
     lines = []

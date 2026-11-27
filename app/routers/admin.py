@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.templating import make_templates
-from app.models import User, Group, GroupMembership
+from app.models import User, Group, GroupMembership, AssignmentItem, Hint, Invite, ProblemResult
 from app.auth import require_admin, hash_password_async, NO_LOGIN
 from app import audit, histories, submissions
 from app.scraper import codeforces as cf
@@ -255,6 +255,12 @@ async def delete_user(
                                                           "memberships": len(user.memberships)})
         submissions.delete_user_data(db, user_id)  # SQLite doesn't cascade these on its own
         db.query(Group).filter(Group.owner_id == user_id).update({"owner_id": 0})  # their groups go back to the admin
+        # SQLite enforces none of the foreign keys and hands the highest id to the next account, so nothing may keep
+        # pointing at this one: a new account would inherit their notes, items and solve marks.
+        db.query(ProblemResult).filter(ProblemResult.user_id == user_id).delete()
+        db.query(AssignmentItem).filter(AssignmentItem.created_by_id == user_id).update({"created_by_id": None})
+        db.query(Hint).filter(Hint.author_id == user_id).update({"author_id": None})
+        db.query(Invite).filter(Invite.created_by_id == user_id).update({"created_by_id": None})
         db.delete(user)
         db.commit()
     return RedirectResponse("/admin/users", status_code=303)

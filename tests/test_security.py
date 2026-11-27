@@ -85,7 +85,10 @@ class NoPublicDefaultsWhenDeployed(unittest.TestCase):
 
     def test_local_development_may_use_the_defaults(self):
         with self.env():
-            self.assertEqual(_secret_key(), "squadforces-dev-secret-change-me")
+            key = _secret_key()
+            self.assertNotEqual(key, "squadforces-dev-secret-change-me")      # no fixed key anyone could sign with
+            self.assertGreaterEqual(len(key), 32)
+            self.assertEqual(_secret_key(), key)                              # but stable for the process
             self.assertEqual(_admin_password(), "squadforces2024")
 
     def test_a_deployment_without_them_refuses_to_start(self):

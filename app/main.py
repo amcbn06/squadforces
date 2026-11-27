@@ -1,4 +1,6 @@
+import html
 import os
+import secrets
 from contextlib import asynccontextmanager
 from datetime import datetime
 from urllib.parse import urlencode
@@ -57,10 +59,11 @@ async def lifespan(app: FastAPI):
     scheduler.stop()
 
 
-app = FastAPI(title="Squadforces", lifespan=lifespan)
+# No /docs, /redoc or /openapi.json: the app is server-rendered and has no API for anyone to browse.
+app = FastAPI(title="Squadforces", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
-DEV_SECRET_KEY = "squadforces-dev-secret-change-me"
 DEV_ADMIN_PASSWORD = "squadforces2024"
+_PROCESS_SECRET_KEY = secrets.token_urlsafe(32)
 
 
 def _deployed() -> bool:
@@ -68,14 +71,14 @@ def _deployed() -> bool:
 
 
 def _secret_key() -> str:
-    """The session-signing key. The built-in development key is public (it is in this repository), so a deployment
-    without SECRET_KEY refuses to start instead of running with forgeable sessions."""
+    """The session-signing key. A deployment without SECRET_KEY refuses to start. Run locally without one, the key is
+    random for this process (sign-ins last until a restart); there is no fixed fallback key anyone could sign with."""
     key = os.getenv("SECRET_KEY")
     if key:
         return key
     if _deployed():
         raise RuntimeError("SECRET_KEY must be set when deployed: sessions would be signed with a public key")
-    return DEV_SECRET_KEY
+    return _PROCESS_SECRET_KEY
 
 
 def _admin_password() -> str:
@@ -109,6 +112,16 @@ class RevalidatingStaticFiles(StaticFiles):
 
 
 app.mount("/static", RevalidatingStaticFiles(directory="static"), name="static")
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    """No framing (clickjacking), no MIME sniffing, and no full URLs (invite tokens) sent to other sites."""
+    response = await call_next(request)
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "same-origin")
+    return response
 templates = make_templates()
 
 app.include_router(groups.router)
@@ -133,7 +146,7 @@ async def http_exception_handler(request: Request, exc: HTTPException):
             "<h1>403 Forbidden</h1><p>You don't have permission to access this page.</p>",
             status_code=403,
         )
-    return HTMLResponse(f"<h1>{exc.status_code}</h1><p>{exc.detail}</p>", status_code=exc.status_code)
+    return HTMLResponse(f"<h1>{exc.status_code}</h1><p>{html.escape(str(exc.detail))}</p>", status_code=exc.status_code)
 
 
 # --- Root ---
@@ -161,8 +174,8 @@ async def login(
     db: Session = Depends(get_db),
 ):
     next = safe_next(next)
-    throttle_key = username.strip().lower()
-    wait = login_throttle.blocked_for(throttle_key)
+    throttle_key, throttle_ip = username.strip().lower(), audit.client_ip(request)
+    wait = login_throttle.blocked_for(throttle_key, throttle_ip)
     if wait:
         audit.record(db, request, "login.blocked", actor=None, target_type="user", target_label=username.strip(),
                      details={"retry_in_seconds": wait}, ok=False, commit=True)
@@ -177,18 +190,18 @@ async def login(
     loginable = bool(user) and can_log_in(user.password_hash)
     verified = await verify_password_async(password, user.password_hash if loginable else dummy_hash())
     if loginable and verified:
-        login_throttle.reset(throttle_key)
+        login_throttle.reset(throttle_key, throttle_ip)
         if needs_rehash(user.password_hash):
             # Legacy SHA-256 hash (or fewer iterations than now): upgrade it while we hold the plaintext.
             user.password_hash = await hash_password_async(password)
             db.commit()
         request.session["user_id"] = user.id
         request.session["sv"] = user.session_version
-        user.last_login_at = datetime.utcnow()
+        user.last_login_at = user.last_seen_at = datetime.utcnow()
         audit.record(db, request, "login.success", actor=user, target_type="user", target_id=user.id,
                      target_label=user.username, commit=True)
         return RedirectResponse(url=next, status_code=303)
-    login_throttle.record_failure(throttle_key)
+    login_throttle.record_failure(throttle_key, throttle_ip)
     audit.record(db, request, "login.failed", actor=None, target_type="user", target_id=user.id if user else None,
                  target_label=username.strip(), details={"known_account": bool(user)}, ok=False, commit=True)
     return templates.TemplateResponse(request,
@@ -321,7 +334,7 @@ async def register(
                 request.session["notice"] = f"Your account was created, but you couldn't join the group: {problem}"
             else:
                 joined_group_id = found.group_id
-    user.last_login_at = datetime.utcnow()  # registering signs them in
+    user.last_login_at = user.last_seen_at = datetime.utcnow()  # registering signs them in
     db.flush()
     audit.record(db, request, "account.register", actor=user, target_type="user", target_id=user.id,
                  target_label=user.username, group_id=joined_group_id,

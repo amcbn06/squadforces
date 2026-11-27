@@ -22,6 +22,115 @@
   {% endif %}
 </div>
 
+{% if group.kind == 'team' and team %}
+{# ── The team: its Codeforces team, stats, gym attempts and contests to try ── #}
+{% set st = team.stats %}
+<div class="box" style="margin-bottom:12px;">
+  <div class="box-header" style="cursor:default;">Team on Codeforces</div>
+  <div class="box-body" style="padding:12px;">
+    {% if team_error %}<div class="error-msg">{{ team_error }}</div>{% endif %}
+
+    {% if group.cf_team_id %}
+    <p style="margin-bottom:8px;">Linked to <b>{{ group.cf_team_name or ('team ' ~ group.cf_team_id) }}</b>
+      <span class="meta">(Codeforces team {{ group.cf_team_id }})</span></p>
+    {% else %}
+    <p style="margin-bottom:8px;">Not linked to a Codeforces team yet. It is found automatically once two of you share
+      a team in your submissions{% if members | length >= 2 %}; none was found so far{% endif %}.</p>
+    {% endif %}
+    {% if can_manage %}
+    <details style="margin-bottom:10px;">
+      <summary class="meta" style="cursor:pointer;">{{ 'Change the team' if group.cf_team_id else 'Link a team yourself' }}</summary>
+      {% if team.candidates %}
+      <p class="meta" style="margin:6px 0 4px;">Found in your submissions:</p>
+      <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
+        {% for c in team.candidates %}
+        <form method="post" action="/groups/{{ group.id }}/team/link" style="display:inline;">
+          <input type="hidden" name="team" value="{{ c.team_id }}">
+          <button class="btn">{{ c.name or ('team ' ~ c.team_id) }} <span class="meta">({{ c.members | length }} of {{ members | length }} of you)</span></button>
+        </form>
+        {% endfor %}
+      </div>
+      {% endif %}
+      <form method="post" action="/groups/{{ group.id }}/team/link" style="display:flex; gap:6px; margin-top:6px;">
+        <input type="text" name="team" placeholder="Team number, or a link that contains it" required style="flex:1; max-width:320px;" />
+        <button class="btn">Link</button>
+      </form>
+    </details>
+    {% endif %}
+
+    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+      <div class="card" style="min-width:130px;">
+        <div class="meta">Average rating</div>
+        <div style="font-size:18px; font-weight:bold;">{{ team.rating.average or '—' }}</div>
+        <div class="meta">{% if team.rating.with_handle %}{{ team.rating.rated }} of {{ team.rating.with_handle }} rated{% else %}no Codeforces handles yet{% endif %}</div>
+      </div>
+      <div class="card" style="min-width:130px;">
+        <div class="meta">Contests</div>
+        <div style="font-size:18px; font-weight:bold;">{{ st.contests }}</div>
+        <div class="meta">{{ st.attempts }} attempt{{ 's' if st.attempts != 1 }} ({{ st.virtual }} virtual, {{ st.live }} live)</div>
+      </div>
+      <div class="card" style="min-width:130px;">
+        <div class="meta">Problems solved</div>
+        <div style="font-size:18px; font-weight:bold;">{{ st.solved }}</div>
+        <div class="meta">over all attempts</div>
+      </div>
+      <div class="card" style="min-width:130px;">
+        <div class="meta">Best attempt</div>
+        <div style="font-size:18px; font-weight:bold;">{% if st.best %}{{ st.best.solved }} solved{% else %}—{% endif %}</div>
+        <div class="meta">{% if st.best %}penalty {{ st.best.penalty }}{% else %}nothing yet{% endif %}</div>
+      </div>
+    </div>
+
+    <h2>Gym contests</h2>
+    {% if team.participations %}
+    <div style="overflow-x:auto; margin-bottom:12px;">
+      <table class="t" style="width:100%;">
+        <thead><tr><th class="l">Date</th><th class="l">Contest</th><th>Mode</th><th>Solved</th><th>Penalty</th><th class="l">Problems</th></tr></thead>
+        <tbody>
+        {% for p in team.participations %}
+          <tr>
+            <td class="l">{{ p.start | ts_to_date }}</td>
+            <td class="l"><a href="{{ p.url }}" target="_blank" rel="noopener">{{ (gym_info.get(p.contest_key) or {}).get('name') or ('Contest ' ~ p.contest_key) }}</a></td>
+            <td>{{ p.kind }}</td>
+            <td><b>{{ p.solved }}</b><span class="meta">/{{ p.problems | length }} tried</span></td>
+            <td>{{ p.penalty }}</td>
+            <td class="l">
+              {% for pr in p.problems %}
+              <span class="tchip {{ 'solved' if pr.solved }}" title="{{ pr.name or '' }}{% if pr.solved %}: solved at minute {{ pr.minutes }}{% endif %}{% if pr.wrong %}, {{ pr.wrong }} wrong attempt{{ 's' if pr.wrong != 1 }}{% endif %}">{{ pr.index }}
+                {% if pr.solved %}{{ pr.minutes | clock }}{% if pr.wrong %} +{{ pr.wrong }}{% endif %}{% else %}✗ {{ pr.wrong }}{% endif %}</span>
+              {% endfor %}
+              {% if p.upsolved %}<div class="meta">upsolved afterwards: {{ p.upsolved | join(', ') }}</div>{% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="meta" style="margin-bottom:12px;">
+      {% if group.cf_team_id %}No gym attempts by this team found yet. They appear once the members' Codeforces histories are loaded.
+      {% else %}Link the Codeforces team to see its contests.{% endif %}
+    </p>
+    {% endif %}
+
+    <h2>Contests to try</h2>
+    {% if team.recommendations %}
+    <p class="meta" style="margin-bottom:6px;">Suited to the team's average rating and not touched by any of you.</p>
+    {% for item in team.recommendations %}
+    <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+      <span style="flex-shrink:0; width:24px; height:24px; border-radius:3px; background:{{ item.grade.color }}; color:#fff; font-weight:700; text-align:center; line-height:24px;">{{ item.grade.letter }}</span>
+      <a href="https://codeforces.com/contest/{{ item.contest.id }}" target="_blank" rel="noopener">{{ item.contest.name }}</a>
+      <span class="meta">{{ item.contest.start_time | ts_to_date }}</span>
+    </div>
+    {% endfor %}
+    {% else %}
+    <p class="meta" style="margin-bottom:6px;">Nothing to suggest yet: the contest list or its problem ratings may still be loading.</p>
+    {% endif %}
+    <p style="margin-top:6px;"><a href="{{ team.recommend_url }}">More on the Recommend page →</a></p>
+  </div>
+</div>
+{% endif %}
+
 <div style="display:grid; grid-template-columns:260px 1fr; gap:12px;">
 
   <!-- Members -->

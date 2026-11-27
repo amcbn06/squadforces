@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import secrets
 import time
+from datetime import datetime, timedelta
 from functools import lru_cache
 
 from fastapi import Request, Depends, HTTPException
@@ -64,7 +65,36 @@ class LoginThrottle:
         self._failures.clear()
 
 
-login_throttle = LoginThrottle()
+class LoginGuard:
+    """Both throttles a sign-in goes through. The short lock is per username *and* address, so a stranger guessing
+    can't lock the real owner out from elsewhere; a much looser lock per username alone still stops a guesser who
+    spreads attempts over many addresses (or forges X-Forwarded-For)."""
+
+    def __init__(self):
+        self.pair = LoginThrottle()
+        self.name = LoginThrottle(max_failures=50)
+
+    @staticmethod
+    def _pair(username: str, ip: str | None) -> str:
+        return f"{username}|{ip or '-'}"
+
+    def blocked_for(self, username: str, ip: str | None) -> int:
+        return max(self.pair.blocked_for(self._pair(username, ip)), self.name.blocked_for(username))
+
+    def record_failure(self, username: str, ip: str | None) -> None:
+        self.pair.record_failure(self._pair(username, ip))
+        self.name.record_failure(username)
+
+    def reset(self, username: str, ip: str | None) -> None:
+        self.pair.reset(self._pair(username, ip))
+        self.name.reset(username)
+
+    def clear(self) -> None:
+        self.pair.clear()
+        self.name.clear()
+
+
+login_throttle = LoginGuard()
 
 # PBKDF2-HMAC-SHA256 at the OWASP-recommended work factor. Stored as
 #   pbkdf2_sha256$<iterations>$<salt hex>$<hash hex>
@@ -133,6 +163,25 @@ async def verify_password_async(password: str, stored: str) -> bool:
     return await run_in_threadpool(verify_password, password, stored)
 
 
+# How stale User.last_seen_at may get. A signed-in request writes it only once it is older than this, so browsing
+# doesn't turn every page view into a database write.
+SEEN_EVERY = timedelta(minutes=5)
+
+
+def mark_seen(db: Session, user, now: datetime | None = None) -> None:
+    """Record that `user` is on the site now (User.last_seen_at), at most once per SEEN_EVERY. Committed on its own,
+    before the route runs, so a page that writes nothing still records the visit; nothing else is pending in the
+    session yet. A failure (a locked SQLite file, say) is dropped: it must never break the request."""
+    now = now or datetime.utcnow()
+    if user.last_seen_at is not None and now - user.last_seen_at < SEEN_EVERY:
+        return
+    try:
+        user.last_seen_at = now
+        db.commit()
+    except Exception:
+        db.rollback()
+
+
 def require_auth(request: Request, db: Session = Depends(get_db)):
     from app.models import User
     user_id = request.session.get("user_id")
@@ -145,6 +194,7 @@ def require_auth(request: Request, db: Session = Depends(get_db)):
         # Drop the dead cookie: /login and / redirect anyone who still has a user_id, which would loop forever.
         request.session.clear()
         raise HTTPException(status_code=401, detail="Not authenticated")
+    mark_seen(db, user)
     request.state.audit_db = db  # lets the 403 handler record a refusal in this same session
     return user
 
@@ -164,8 +214,12 @@ def require_admin(user=Depends(require_auth)):
 
 
 def can_manage_group(account, group) -> bool:
-    """Admin, or the group's owner, may remove members, write hints, invite people and change or delete the group."""
-    return account.user_type == "admin" or (group.owner_id is not None and group.owner_id == account.id)
+    """Admin, or the group's owner while still a member of it, may remove members, write hints, invite people and change
+    or delete the group. An owner the admin took out of the group loses these rights with the membership."""
+    if account.user_type == "admin":
+        return True
+    return (group.owner_id is not None and group.owner_id == account.id
+            and any(m.user_id == account.id for m in group.memberships))
 
 
 def can_create_group(account, db) -> tuple[bool, str]:
