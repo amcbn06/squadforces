@@ -22,7 +22,7 @@
 <div class="card-grid">
   {% for group in groups %}
   <a href="/groups/{{ group.id }}" class="card">
-    <h3>{{ group.name }}{% if group.owner_id == account.id and account.user_type != "admin" %} <span class="meta" style="font-weight:normal;">(yours)</span>{% endif %}</h3>
+    <h3>{{ group.name }}{% if group.kind == 'team' %} <span class="meta" style="font-weight:normal;">· team</span>{% endif %}{% if group.owner_id == account.id and account.user_type != "admin" %} <span class="meta" style="font-weight:normal;">(yours)</span>{% endif %}</h3>
     {% if group.description %}
     <p class="meta" style="margin-bottom:4px;">{{ group.description }}</p>
     {% endif %}

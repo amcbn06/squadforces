@@ -22,6 +22,25 @@
         <label>Description</label>
         <textarea name="description" rows="3" style="width:100%;">{{ group.description if group else '' }}</textarea>
       </div>
+      {% if group %}
+      <p class="meta" style="margin-bottom:14px;">
+        {% if group.kind == 'team' %}A <b>team group</b>: one ICPC team of up to {{ team_size }}, linked to its Codeforces team.
+        {% else %}A group for <b>individual users</b>.{% endif %}
+        What a group is for is chosen when it is created and can't be changed.
+      </p>
+      {% else %}
+      <div class="form-col" style="margin-bottom:14px;">
+        <label>What is the group for?</label>
+        <label style="display:flex; align-items:flex-start; gap:6px; font-weight:normal; cursor:pointer;">
+          <input type="radio" name="kind" value="individual" checked style="min-width:0; margin-top:2px;" />
+          <span>Individual users<br><span class="meta">Any number of people, each with their own handles and results.</span></span>
+        </label>
+        <label style="display:flex; align-items:flex-start; gap:6px; font-weight:normal; cursor:pointer; margin-top:6px;">
+          <input type="radio" name="kind" value="team" style="min-width:0; margin-top:2px;" />
+          <span>One ICPC team<br><span class="meta">Up to {{ team_size }} people, linked to their Codeforces team: its virtual contests, stats and recommended contests.</span></span>
+        </label>
+      </div>
+      {% endif %}
       <div class="form-col" style="margin-bottom:14px;">
         <label style="display:flex; align-items:center; gap:6px; font-weight:normal; cursor:pointer;">
           <input type="checkbox" name="hints_allowed" value="1"
@@ -54,12 +73,14 @@
         </label>
         <span class="meta">The group's owner (and the admin) can star problems; everyone in the group sees the starred ones. Unstarred problems show nothing to members.</span>
       </div>
-      <div class="form-col" style="margin-bottom:14px;">
+      {% if not (group and group.kind == 'team') %}
+      <div class="form-col" style="margin-bottom:14px;" id="member-limit">
         <label>Member limit</label>
         <input type="number" name="max_members" min="1" max="{{ member_ceiling }}" required style="width:100px;"
                value="{{ (group.max_members if group and group.max_members else default_members) }}" />
         <span class="meta">People can join through an invite link until the group has this many members (at most {{ member_ceiling }}).</span>
       </div>
+      {% endif %}
       <div style="display:flex; gap:8px;">
         <button type="submit" class="btn btn-green">{{ 'Save' if group else 'Create' }}</button>
         <a href="{{ '/groups/' ~ group.id if group else '/groups/' }}" class="btn">Cancel</a>
@@ -67,4 +88,19 @@
     </form>
   </div>
 </div>
+{% if not group %}
+<script>
+// A team has a fixed size, so its member limit isn't asked for.
+(function () {
+  var limit = document.getElementById('member-limit');
+  function sync() {
+    var team = document.querySelector('input[name=kind]:checked').value === 'team';
+    limit.style.display = team ? 'none' : '';   // not [hidden]: .form-col sets its own display
+    limit.querySelector('input').disabled = team;
+  }
+  document.querySelectorAll('input[name=kind]').forEach(function (r) { r.addEventListener('change', sync); });
+  sync();
+})();
+</script>
+{% endif %}
 {% endblock %}

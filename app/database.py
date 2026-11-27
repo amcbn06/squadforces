@@ -26,11 +26,12 @@ def ensure_columns():
     additions = {
         "groups": {"hints_allowed": "BOOLEAN NOT NULL DEFAULT {false}", "notes_allowed": "BOOLEAN NOT NULL DEFAULT {false}",
                    "resources_allowed": "BOOLEAN NOT NULL DEFAULT {false}", "stars_allowed": "BOOLEAN NOT NULL DEFAULT {false}",
-                   "owner_id": "INTEGER", "max_members": "INTEGER"},
+                   "owner_id": "INTEGER", "max_members": "INTEGER", "kind": "VARCHAR(10) NOT NULL DEFAULT 'individual'",
+                   "cf_team_id": "VARCHAR(20)", "cf_team_name": "VARCHAR(120)"},
         "assignment_items": {"rating": "INTEGER", "source_url": "VARCHAR(500)", "starred": "BOOLEAN NOT NULL DEFAULT {false}"},
         "contest_problems": {"max_score": "INTEGER", "starred": "BOOLEAN NOT NULL DEFAULT {false}"},
         "users": {"session_version": "INTEGER NOT NULL DEFAULT 0", "last_login_at": "DATETIME", "atc_rating": "INTEGER",
-                  "cses_id": "VARCHAR(20)"},
+                  "cses_id": "VARCHAR(20)", "last_seen_at": "DATETIME"},
         "submissions": {"backfilled": "BOOLEAN NOT NULL DEFAULT {false}"},
         "hints": {
             "kind": "VARCHAR(10) NOT NULL DEFAULT 'hint'",

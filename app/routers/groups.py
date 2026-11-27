@@ -1,4 +1,5 @@
 from datetime import date
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Request, Form, HTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
@@ -9,13 +10,14 @@ from app.templating import make_templates
 from app.models import Group, Invite, User, GroupMembership
 from app.auth import require_auth, require_admin, can_manage_group, can_create_group
 from app.limits import (
-    MAX_GROUPS_PER_USER, MAX_GROUP_MEMBERS, DEFAULT_GROUP_MEMBERS,
+    MAX_GROUPS_PER_USER, MAX_GROUP_MEMBERS, DEFAULT_GROUP_MEMBERS, TEAM_SIZE,
     INVITE_DEFAULT_DAYS, INVITE_MAX_DAYS, INVITE_MAX_USES,
 )
 from app import activity as activity_svc
 from app import leaderboard as leaderboard_svc
 from app import audit
 from app import invites as invite_svc
+from app import teams as teams_svc
 
 router = APIRouter(prefix="/groups", tags=["groups"])
 templates = make_templates()
@@ -86,7 +88,7 @@ def _form(request: Request, account, group=None, error=None, status_code=200):
     return templates.TemplateResponse(request, "groups/form.html", {
         "request": request, "group": group, "error": error, "account": account,
         "member_ceiling": ADMIN_MEMBER_CEILING if account.user_type == "admin" else MAX_GROUP_MEMBERS,
-        "default_members": DEFAULT_GROUP_MEMBERS,
+        "default_members": DEFAULT_GROUP_MEMBERS, "team_size": TEAM_SIZE,
     }, status_code=status_code)
 
 
@@ -108,6 +110,7 @@ async def create_group(
     notes_allowed: str = Form(""),
     resources_allowed: str = Form(""),
     stars_allowed: str = Form(""),
+    kind: str = Form("individual"),
     max_members: int = Form(DEFAULT_GROUP_MEMBERS),
     db: Session = Depends(get_db),
     account=Depends(require_auth),
@@ -118,19 +121,23 @@ async def create_group(
     name = name.strip()
     if not name:
         return _form(request, account, error="Group name is required.", status_code=422)
+    if kind not in ("individual", "team"):
+        return _form(request, account, error="Choose what the group is for.", status_code=422)
+    if kind == "team":
+        max_members = TEAM_SIZE  # an ICPC team: the limit is not the creator's to set
     error = _member_limit_error(account, max_members, 0)
     if error:
         return _form(request, account, error=error, status_code=422)
     group = Group(name=name, description=description.strip() or None, hints_allowed=bool(hints_allowed),
                   notes_allowed=bool(notes_allowed), resources_allowed=bool(resources_allowed),
-                  stars_allowed=bool(stars_allowed), owner_id=account.id, max_members=max_members)
+                  stars_allowed=bool(stars_allowed), owner_id=account.id, max_members=max_members, kind=kind)
     db.add(group)
     db.flush()
     if account.user_type != "admin":  # the owner is the group's first member (the admin can't be a member)
         db.add(GroupMembership(group_id=group.id, user_id=account.id))
     audit.record(db, request, "group.create", actor=account, target_type="group", target_id=group.id,
                  target_label=group.name, group_id=group.id,
-                 details={"max_members": max_members, "hints_allowed": bool(hints_allowed),
+                 details={"kind": kind, "max_members": max_members, "hints_allowed": bool(hints_allowed),
                           "notes_allowed": bool(notes_allowed), "resources_allowed": bool(resources_allowed),
                           "stars_allowed": bool(stars_allowed)})
     db.commit()
@@ -145,12 +152,45 @@ async def group_detail(
     if not group:
         return HTMLResponse("Group not found", status_code=404)
     _check_group_access(account, group_id, db)
-    return _render_group(request, group, account, db)
+    team, gym_info = None, {}
+    if group.kind == "team":
+        # An unlinked team group looks for its Codeforces team whenever someone opens it: the members' submissions
+        # may have finished loading since the last visit. It only links when the choice is unambiguous.
+        linked = teams_svc.auto_link(db, group)
+        if linked:
+            audit.record(db, request, "group.team_link", actor=account, target_type="group", target_id=group.id,
+                         target_label=group.name, group_id=group.id,
+                         details={"team": linked.team_id, "name": linked.name, "auto": True})
+            db.commit()
+        team = _team_context(db, group)
+        gym_info = await teams_svc.contest_info(sorted({p.contest_key for p in team["participations"]}))
+    return _render_group(request, group, account, db, team=team, gym_info=gym_info)
 
 
-def _render_group(request: Request, group: Group, account, db: Session, error=None, status_code=200):
+def _team_context(db: Session, group: Group) -> dict:
+    """What a team group's page shows beyond a normal group's: the Codeforces team, its rating, the gym attempts
+    it made, and contests to try next. Everything is read from what is already stored."""
+    members = [m.user for m in group.memberships]
+    ids = [u.id for u in members]
+    parts = teams_svc.participations(db, ids, group.cf_team_id)
+    rating = teams_svc.team_rating(members)
+    return {
+        "participations": parts,
+        "stats": teams_svc.stats(parts),
+        "rating": rating,
+        "candidates": [c for c in teams_svc.candidates(db, ids) if c.team_id != group.cf_team_id],
+        "recommendations": teams_svc.recommendations(db, members, rating.average),
+        "recommend_url": "/recommend?" + urlencode([("platform", "cf")] + [("member_id", i) for i in ids]
+                                                   + ([("rating", rating.average)] if rating.average else [])),
+    }
+
+
+def _render_group(request: Request, group: Group, account, db: Session, error=None, status_code=200,
+                  team=None, gym_info=None, team_error=None):
     members = [m.user for m in group.memberships]
     manage = can_manage_group(account, group)
+    if group.kind == "team" and team is None:
+        team = _team_context(db, group)
 
     leaderboard = leaderboard_svc.for_group(db, group)
     # Newest week first; assignments with no date (it is optional) follow, newest first. Sorting by the raw date
@@ -184,9 +224,40 @@ def _render_group(request: Request, group: Group, account, db: Session, error=No
             "owner_name": group.owner.username if group.owner else "the administrator",
             "changes": audit.for_group(db, group.id, 20) if manage else [],
             "describe": audit.describe,
+            "team": team,
+            "team_error": team_error,
+            "gym_info": gym_info or {},
         },
         status_code=status_code,
     )
+
+
+@router.post("/{group_id}/team/link")
+async def link_team(
+    request: Request,
+    group_id: int,
+    team: str = Form(""),
+    db: Session = Depends(get_db),
+    account=Depends(require_auth),
+):
+    """Point a team group at a Codeforces team: pasted by the owner (or picked from the ones found in the members'
+    submissions, which post the same field). It replaces any earlier link."""
+    group = _get_managed_group(db, group_id, account)
+    if group.kind != "team":
+        raise HTTPException(status_code=400, detail="Only a team group is linked to a Codeforces team.")
+    team_id = teams_svc.parse_team_id(team)
+    if team_id is None:
+        return _render_group(request, group, account, db, status_code=422,
+                             team_error="Enter the Codeforces team's number, or a link that contains it.")
+    known = next((c for c in teams_svc.candidates(db, [m.user_id for m in group.memberships])
+                  if c.team_id == team_id), None)
+    before = group.cf_team_id
+    group.cf_team_id, group.cf_team_name = team_id, (known.name if known else None)
+    audit.record(db, request, "group.team_link", actor=account, target_type="group", target_id=group.id,
+                 target_label=group.name, group_id=group.id,
+                 details={"team": team_id, "name": group.cf_team_name, "auto": False, "replaced": before})
+    db.commit()
+    return RedirectResponse(f"/groups/{group_id}", status_code=303)
 
 
 @router.get("/{group_id}/edit-page", response_class=HTMLResponse)
@@ -214,6 +285,8 @@ async def edit_group(
     group = _get_managed_group(db, group_id, account)
     if not name.strip():
         return _form(request, account, group=group, error="Group name is required.", status_code=422)
+    if group.kind == "team":
+        max_members = TEAM_SIZE  # a team group's size is fixed, whatever was posted (and its kind is never changed)
     error = _member_limit_error(account, max_members, len(group.memberships))
     if error:
         return _form(request, account, group=group, error=error, status_code=422)
@@ -277,6 +350,8 @@ async def add_member(
         existing = db.query(GroupMembership).filter_by(group_id=group_id, user_id=user.id).first()
         if existing:
             error = f"'{member_username}' is already in this group."
+        elif group.kind == "team" and len(group.memberships) >= TEAM_SIZE:
+            error = f"A team group has at most {TEAM_SIZE} members, even for the administrator."
         else:
             over_limit = bool(group.max_members and len(group.memberships) >= group.max_members)
             db.add(GroupMembership(group_id=group_id, user_id=user.id))

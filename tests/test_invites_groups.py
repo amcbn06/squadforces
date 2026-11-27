@@ -224,8 +224,10 @@ class SiteTestCase(unittest.TestCase):
         self.assertEqual(r.status_code, 303, name)
         return c
 
-    def new_group(self, client, name="G", max_members=10, hints=False, notes=None, resources=False, stars=False):
+    def new_group(self, client, name="G", max_members=10, hints=False, notes=None, resources=False, stars=False, kind=None):
         data = {"name": name, "max_members": max_members}
+        if kind:
+            data["kind"] = kind
         if hints:
             data["hints_allowed"] = "1"
         if hints if notes is None else notes:

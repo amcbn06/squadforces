@@ -31,6 +31,16 @@ def time_ago(moment) -> str:
     return "just now"
 
 
+def activity_title(user) -> str:
+    """Tooltip for a member's "active ..." stamp: the exact last activity and last sign-in, in UTC."""
+    if user.last_active_at is None:
+        return "No sign-in recorded yet"
+    title = f"Last active {user.last_active_at:%Y-%m-%d %H:%M} UTC"
+    if user.last_login_at:
+        title += f" · last sign-in {user.last_login_at:%Y-%m-%d %H:%M} UTC"
+    return title
+
+
 # Markdown for user-written text (a group's resources). Raw HTML is switched off, so anything typed as markup is
 # shown as text; markdown-it also refuses javascript:/data:/vbscript: link targets. Images are off too (an owner's
 # text shouldn't make every member's browser fetch something), bare http(s) URLs still become links, and a single
@@ -54,8 +64,12 @@ def render_markdown(text) -> Markup:
 def make_templates() -> Jinja2Templates:
     templates = Jinja2Templates(directory="app/templates")
     templates.env.filters["markdown"] = render_markdown
+    templates.env.filters["clock"] = lambda minutes: f"{minutes // 60}:{minutes % 60:02d}"  # 84 -> "1:24"
+    templates.env.filters["ts_to_date"] = (
+        lambda ts: datetime.utcfromtimestamp(ts).strftime("%Y-%m-%d") if ts else "?")
     templates.env.globals["static_v"] = STATIC_VERSION
     templates.env.globals["time_ago"] = time_ago
+    templates.env.globals["activity_title"] = activity_title
     templates.env.globals["can_log_in"] = auth.can_log_in
     templates.env.globals["pop_notice"] = lambda request: request.session.pop("notice", None)  # shown once
     # What differs per judge is answered by its platform module (app/platforms/), not by if-chains in templates.

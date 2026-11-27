@@ -702,6 +702,7 @@ async def delete_item(
 ):
     item = db.get(AssignmentItem, item_id)
     if item and item.assignment_id == assignment_id:
+        _check_group_access(account, item.assignment.group_id, db)  # someone who left the group can't remove its items
         if not can_delete_item(account, item):
             raise HTTPException(status_code=403, detail="You can only remove items you added.")
         audit.record(db, request, "item.delete", actor=account, target_type="item", target_id=item.id,

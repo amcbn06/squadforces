@@ -2,14 +2,14 @@
 {% block title %}{{ user.username }} — Squadforces{% endblock %}
 
 {% block content %}
-{# Header: name, rating, last sign-in and the actions, in one row #}
+{# Header: name, rating, when they were last active and the actions, in one row #}
 <div style="display:flex; align-items:baseline; flex-wrap:wrap; gap:6px 12px; margin-bottom:8px;">
   <h1 style="margin:0;">{{ user.username }}</h1>
   {% if user.full_name %}<span class="meta" style="font-size:15px;">{{ user.full_name }}</span>{% endif %}
   {% if user.cf_rating %}<span class="meta" style="font-size:15px;">({{ user.cf_rating }})</span>{% endif %}
   {% if account and (account.user_type == "admin" or account.id == user.id) %}
-  <span class="meta" title="{{ user.last_login_at.strftime('%Y-%m-%d %H:%M') ~ ' UTC' if user.last_login_at else 'No sign-in recorded yet' }}">
-    {% if user.last_login_at %}last sign-in {{ time_ago(user.last_login_at) }}{% else %}no sign-in recorded yet{% endif %}
+  <span class="meta" title="{{ activity_title(user) }}">
+    {% if user.last_active_at %}active {{ time_ago(user.last_active_at) }}{% else %}no sign-in recorded yet{% endif %}
   </span>
   {% endif %}
   {% if can_edit %}

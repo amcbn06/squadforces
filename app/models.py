@@ -1,3 +1,4 @@
+import secrets
 from datetime import datetime
 from sqlalchemy import (
     BigInteger, Column, Float, Index, Integer, String, Boolean, DateTime, Date,
@@ -16,8 +17,12 @@ class User(Base):
     username = Column(String(50), unique=True, nullable=False, index=True)
     password_hash = Column(String(200), nullable=False)
     # Bumped whenever the password changes; a session is only valid while its stored copy matches.
-    session_version = Column(Integer, nullable=False, default=0, server_default="0")
+    # Starts at a random value, so a cookie left over from a deleted account whose id SQLite hands out again can't match.
+    session_version = Column(Integer, nullable=False, default=lambda: secrets.randbelow(1 << 30) + 1, server_default="0")
     last_login_at = Column(DateTime, nullable=True)  # UTC; None until the first sign-in after this was added
+    # UTC; the last request made while signed in, kept to within auth.SEEN_EVERY (a session that stays signed in for
+    # weeks never signs in again, so last_login_at alone says nothing about whether someone still uses the site).
+    last_seen_at = Column(DateTime, nullable=True)
     user_type = Column(String(20), nullable=False, default="user")  # admin|user|student
     full_name = Column(String(100), nullable=True)
     codeforces_handle = Column(String(50), nullable=True)
@@ -33,6 +38,13 @@ class User(Base):
 
     memberships = relationship("GroupMembership", back_populates="user", cascade="all, delete-orphan")
     results = relationship("Result", back_populates="user", cascade="all, delete-orphan")
+
+    @property
+    def last_active_at(self):
+        """When the user was last on the site: the later of their last signed-in request and their last sign-in
+        (accounts from before last_seen_at existed only have the sign-in). None if neither was ever recorded."""
+        stamps = [t for t in (self.last_seen_at, self.last_login_at) if t is not None]
+        return max(stamps) if stamps else None
 
 
 class Group(Base):
@@ -53,6 +65,11 @@ class Group(Base):
     # ownership existed; NULL is treated the same way. Admin can always manage any group.
     owner_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     max_members = Column(Integer, nullable=True)  # joining through an invite stops at this size; admin can exceed it
+    # What the group is for: "individual" (any number of people, each with their own results) or "team" (one ICPC
+    # team of at most limits.TEAM_SIZE people, linked to its Codeforces team). Chosen when it is created, never changed.
+    kind = Column(String(10), nullable=False, default="individual", server_default="individual")
+    cf_team_id = Column(String(20), nullable=True)    # the Codeforces team (a team group only), from its members' submissions
+    cf_team_name = Column(String(120), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     memberships = relationship("GroupMembership", back_populates="group", cascade="all, delete-orphan")

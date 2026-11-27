@@ -228,13 +228,48 @@ class AuditWeb(base.SiteTestCase):
         self.assertIsNotNone(never)                                                 # the admin signed in in setUp
 
         users_page = re.sub(r"\s+", " ", self.admin.get("/admin/users").text)
-        self.assertIn("<th>Last login</th>", users_page)
+        self.assertIn("<th>Last active</th>", users_page)
         self.assertIn("just now", users_page)
-        self.assertIn("last sign-in just now", re.sub(r"\s+", " ", ana.get("/users/ana").text))       # their own
+        self.assertIn("active just now", re.sub(r"\s+", " ", ana.get("/users/ana").text))            # their own
         self.assertIn("last sign-in", re.sub(r"\s+", " ", self.admin.get("/users/ana").text))          # the admin's
         other = self.login("bo")
-        self.assertNotIn("last sign-in", other.get("/users/ana").text)                                # nobody else's
+        self.assertNotIn("Last active", other.get("/users/ana").text)                                 # nobody else's
         self.assertNotIn("no sign-in recorded", other.get("/users/ana").text)
+
+    def test_staying_signed_in_still_counts_as_activity(self):
+        ana = self.make_user("ana")
+        db = SessionLocal()
+        user = db.query(models.User).filter_by(username="ana").one()
+        signed_in = user.last_login_at = user.last_seen_at = datetime.utcnow() - timedelta(days=3)
+        db.commit()
+        db.close()
+
+        page = re.sub(r"\s+", " ", self.admin.get("/users/ana").text)
+        self.assertIn("active 3 days ago", page)                                    # nothing since that sign-in
+        ana.get("/groups/")                                                         # same session, no new sign-in
+        db = SessionLocal()
+        user = db.query(models.User).filter_by(username="ana").one()
+        self.assertEqual(user.last_login_at, signed_in)
+        self.assertGreater(user.last_seen_at, datetime.utcnow() - timedelta(seconds=30))
+        db.close()
+        page = re.sub(r"\s+", " ", self.admin.get("/users/ana").text)
+        self.assertIn("active just now", page)
+        self.assertIn("last sign-in " + signed_in.strftime("%Y-%m-%d %H:%M"), page)   # the tooltip keeps the sign-in
+
+    def test_activity_is_written_at_most_once_per_interval(self):
+        from app import auth
+        db = SessionLocal()
+        user = models.User(username="ana", password_hash="x", user_type="user")
+        db.add(user)
+        db.commit()
+        now = datetime(2026, 11, 27, 12, 0)
+        auth.mark_seen(db, user, now)
+        self.assertEqual(user.last_seen_at, now)
+        auth.mark_seen(db, user, now + auth.SEEN_EVERY - timedelta(seconds=1))     # too soon: left alone
+        self.assertEqual(user.last_seen_at, now)
+        auth.mark_seen(db, user, now + auth.SEEN_EVERY)
+        self.assertEqual(user.last_seen_at, now + auth.SEEN_EVERY)
+        db.close()
 
     def test_a_user_who_never_signed_in_shows_a_dash(self):
         db = SessionLocal()
