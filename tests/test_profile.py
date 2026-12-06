@@ -143,7 +143,7 @@ class ProfileSite(unittest.TestCase):
         totals = {k: sum(day[k] for day in data.values()) for k in ("cf", "atc", "kn")}
         self.assertEqual(totals, {"cf": 2, "atc": 1, "kn": 4})
         for day in data.values():
-            self.assertEqual(set(day), {"cf", "atc", "kn"})                        # every day has all three counts
+            self.assertEqual(set(day), {"cf", "atc", "kn", "other"})               # every day has all four counts
 
     def test_a_judge_without_a_handle_contributes_nothing(self):
         self.give_handles_and_history(codeforces=2)

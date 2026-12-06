@@ -28,9 +28,11 @@ class User(Base):
     codeforces_handle = Column(String(50), nullable=True)
     atcoder_handle = Column(String(50), nullable=True)
     kilonova_handle = Column(String(50), nullable=True)
+    infoarena_handle = Column(String(50), nullable=True)
     # The number in cses.fi/user/<number>, set by the CSES import (app/cses_import.py). CSES has no API, so this is
     # not a handle the generic refresh uses; one CSES account belongs to one member.
     cses_id = Column(String(20), nullable=True, unique=True)
+    pbinfo_handle = Column(String(50), nullable=True, unique=True)  # set by the member's first pbinfo import
     cf_rating = Column(Integer, nullable=True)
     cf_rank = Column(String(30), nullable=True)
     atc_rating = Column(Integer, nullable=True)  # AtCoder's own cached rating, kept current the same way cf_rating is

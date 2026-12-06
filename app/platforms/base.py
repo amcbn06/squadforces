@@ -75,6 +75,7 @@ class Platform:
     profile_url: Optional[str] = None  # "{handle}" placeholder, e.g. "https://codeforces.com/profile/{handle}"
     supports_contests = False
     has_submissions = False            # True if fetch_submissions() is implemented
+    submission_times = True            # False if stored submissions carry a day but no real time of day (pbinfo)
 
     # ── link recognition ─────────────────────────────────────────────────────
 

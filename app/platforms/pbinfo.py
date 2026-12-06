@@ -1,10 +1,13 @@
-"""pbinfo.ro: no API, so solved status is marked by hand and titles are entered by hand."""
+"""pbinfo.ro: no API, so titles are entered by hand and solved status is marked by hand, or comes from the member's
+own browser: app/pbinfo_import.py stores the history a member's bookmarklet reads off their public pbinfo profile
+as submissions, which this module turns into Result rows for the items that name those problems."""
 from __future__ import annotations
 
 import re
 from typing import Optional
 from urllib.parse import ParseResult, parse_qs, urlparse
 
+from app.platforms import imported
 from app.platforms.base import ParsedLink, Platform
 
 PBINFO = "pbinfo"
@@ -25,6 +28,7 @@ class Pbinfo(Platform):
     key = "pbinfo"
     label = "pbinfo"
     icon = "pbinfo-icon.png"
+    submission_times = False  # the profile shows the day of each submission, not the time
 
     def parse_url(self, source: str, url: ParseResult) -> Optional[ParsedLink]:
         m = _PROBLEM_PATH.match(url.path)  # https://www.pbinfo.ro/probleme/1/sum
@@ -58,6 +62,24 @@ class Pbinfo(Platform):
 
     def default_title(self, item) -> str:
         return f"pbinfo {item.external_id}"
+
+    async def sync_item(self, item, members: list, db) -> None:
+        imported.sync_results(db, item, [u for u in members if u.pbinfo_handle], PBINFO)
+
+    def locked_status(self, item, user, solved: bool) -> Optional[str]:
+        if not user.pbinfo_handle:
+            return None
+        return ("Solved on pbinfo (from the last import)" if solved else
+                "Not solved on pbinfo at the last import. Import again to update it.")
+
+    def manual_hint(self, item) -> str:
+        return " It doesn't count in the rankings; importing your pbinfo history (pbinfo in the menu) does."
+
+    def submission_problem_url(self, sub) -> str:
+        return f"https://www.pbinfo.ro/probleme/{sub.problem_key}"
+
+    def submission_problem_label(self, sub) -> str:
+        return sub.problem_name or f"pbinfo {sub.problem_key}"
 
 
 PLATFORM = Pbinfo()

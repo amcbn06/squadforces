@@ -17,7 +17,7 @@ from app.platforms import registry
 logger = logging.getLogger(__name__)
 
 # Platforms that have submissions to load, in display order
-HISTORY_PLATFORMS = ("codeforces", "atcoder", "kilonova")
+HISTORY_PLATFORMS = ("codeforces", "atcoder", "kilonova", "infoarena")
 
 
 def handles_of(user) -> dict[str, Optional[str]]:
@@ -78,6 +78,7 @@ async def recent_submissions(db: Session, user, limit: int = 20) -> list[dict]:
             verdict = f"PT {sub.score:g}/{sub.max_score:g}"
         rows.append({
             "at": datetime.fromtimestamp(sub.submitted_at, timezone.utc),
+            "date_only": not platform.submission_times,
             "platform": platform,
             "problem": platform.submission_problem_label(sub),
             "problem_url": platform.submission_problem_url(sub),

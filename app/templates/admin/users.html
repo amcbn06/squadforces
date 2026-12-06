@@ -57,6 +57,7 @@
             {% if u.codeforces_handle %}<span style="color:#1565C0;">CF:{{ u.codeforces_handle }}</span>{% if u.cf_rating %} ({{ u.cf_rating }}){% endif %}{% endif %}
             {% if u.atcoder_handle %} <span style="color:#E09000;">AC:{{ u.atcoder_handle }}</span>{% endif %}
             {% if u.kilonova_handle %} <span style="color:#e8c84a;">KN:{{ u.kilonova_handle }}</span>{% endif %}
+            {% if u.infoarena_handle %} <span style="color:#8E5BC4;">IA:{{ u.infoarena_handle }}</span>{% endif %}
           </td>
           <td class="meta">{{ u.created_at.strftime('%Y-%m-%d') }}</td>
           <td class="meta" title="{{ activity_title(u) }}">{{ time_ago(u.last_active_at) if u.last_active_at else '—' }}</td>

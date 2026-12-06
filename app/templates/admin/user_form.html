@@ -64,6 +64,11 @@
           <input type="text" name="kilonova_handle"
                  value="{{ edit_user.kilonova_handle if edit_user and edit_user.kilonova_handle else '' }}" />
         </div>
+        <div class="form-col">
+          <label>infoarena handle</label>
+          <input type="text" name="infoarena_handle"
+                 value="{{ edit_user.infoarena_handle if edit_user and edit_user.infoarena_handle else '' }}" />
+        </div>
       </div>
 
       {% if all_groups %}

@@ -173,6 +173,10 @@
                 · <a href="https://kilonova.ro/profile/{{ user.kilonova_handle }}" target="_blank"
                      class="meta">KN: {{ user.kilonova_handle }}</a>
                 {% endif %}
+                {% if user.infoarena_handle %}
+                · <a href="https://www.infoarena.ro/utilizator/{{ user.infoarena_handle }}" target="_blank"
+                     class="meta">IA: {{ user.infoarena_handle }}</a>
+                {% endif %}
               </div>
               {% if user.id == group.owner_id %}
               <span class="meta" title="Owns this group">owner</span>

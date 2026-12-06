@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}pbinfo history — Squadforces{% endblock %}
+
+{% block content %}
+<h1 style="margin-bottom:6px;">pbinfo history</h1>
+<p class="meta" style="margin-bottom:14px; max-width:680px;">
+  pbinfo has no API and can't be read by this app, so your own browser sends your history over. Once imported, your
+  pbinfo submissions show on your profile (activity and recent submissions), in the assignment matrix and in the
+  rankings like submissions on any other judge. Your pbinfo password and cookies never leave your browser.
+</p>
+
+<div class="box" style="max-width:680px; margin-bottom:14px;">
+  <div class="box-header" style="cursor:default;">Your pbinfo account</div>
+  <div class="box-body" id="pbinfo-status">
+    {% if handle %}
+    Linked to pbinfo user <a href="https://www.pbinfo.ro/profil/{{ handle }}" target="_blank" rel="noopener noreferrer">{{ handle }}</a>:
+    {{ '{:,}'.format(submissions) }} submission{{ 's' if submissions != 1 }} and {{ solved }} solved problem{{ 's' if solved != 1 }} recorded{% if last_import %}, last import {{ time_ago(last_import) }}{% endif %}.
+    {% else %}
+    Not linked yet. Your first import links your pbinfo account.
+    {% endif %}
+  </div>
+</div>
+
+<div class="box" style="max-width:680px; margin-bottom:14px;">
+  <div class="box-header" style="cursor:default;">How to import</div>
+  <div class="box-body">
+    <ol style="margin:0 0 10px 18px; line-height:1.6;">
+      <li>Drag this button to your browser's bookmarks bar:
+        <a id="bookmarklet" class="btn btn-green" href="#" onclick="return false;" draggable="true"
+           title="Drag me to the bookmarks bar; I only work on your pbinfo profile">Send my pbinfo history</a>
+      </li>
+      <li>Open your profile on pbinfo (<span class="meta">pbinfo.ro/profil/&lt;your name&gt;</span>) and click that bookmark.
+        You don't need to be logged in: the history on your profile is public.</li>
+      <li>A tab opens here with what was found. Check it, then press <b>Import</b>.</li>
+    </ol>
+    <p class="meta" style="margin:0;">
+      Repeat step 2 and 3 whenever you want your new submissions counted; each import replaces the last one.
+      pbinfo shows the day of each submission but not the time, so they are listed by day only.
+    </p>
+  </div>
+</div>
+
+<div class="box" id="import-panel" style="max-width:680px; margin-bottom:14px;" hidden>
+  <div class="box-header" style="cursor:default;">Found on pbinfo</div>
+  <div class="box-body">
+    <p id="found" style="margin:0 0 10px;"></p>
+    <form id="import-form" hidden>
+      <button type="submit" class="btn btn-green" id="import-button">Import</button>
+    </form>
+    <p id="import-result" role="status" style="margin:10px 0 0;"></p>
+  </div>
+</div>
+
+<script src="/static/pbinfo-export.js"></script>
+<script>
+(function () {
+  // The bookmarklet is the exporter function itself, so what runs on pbinfo.ro is exactly what is in this repo.
+  document.getElementById('bookmarklet').href =
+    'javascript:' + encodeURIComponent('(' + pbinfoExport.toString() + ')(' + JSON.stringify(location.origin) + ')');
+
+  var data = null;
+  try { data = location.hash.length > 1 ? JSON.parse(decodeURIComponent(location.hash.slice(1))) : null; } catch (e) { data = null; }
+  if (!data || typeof data !== 'object') return;
+
+  var panel = document.getElementById('import-panel');
+  var found = document.getElementById('found');
+  var form = document.getElementById('import-form');
+  var result = document.getElementById('import-result');
+  panel.hidden = false;
+  if (data.error === 'not-profile') {
+    found.textContent = 'That wasn’t a pbinfo profile page. Open pbinfo.ro/profil/<your name> and click the bookmark there.';
+    return;
+  }
+  if (data.error || !Array.isArray(data.rows)) {
+    found.textContent = 'No submission history was found on the pbinfo profile of ' + (data.handle || 'that user') +
+                        '. If the page asked to verify your browser, let it finish, then click the bookmark again.';
+    return;
+  }
+  if (!data.rows.length) {
+    found.textContent = data.handle + ' has no submissions on pbinfo yet.';
+    return;
+  }
+  var solved = {};
+  data.rows.forEach(function (row) { if (row[2] === 100) solved[row[1]] = true; });
+  var solvedCount = Object.keys(solved).length;
+  found.textContent = 'Found ' + data.rows.length + ' submission' + (data.rows.length === 1 ? '' : 's') + ' and ' +
+                      solvedCount + ' solved problem' + (solvedCount === 1 ? '' : 's') + ' for pbinfo user ' + data.handle + '.';
+  form.hidden = false;
+
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    var button = document.getElementById('import-button');
+    button.disabled = true;
+    result.textContent = 'Importing…';
+    fetch('/pbinfo/import', {
+      method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ handle: data.handle, rows: data.rows, names: data.names || {} })
+    })
+      .then(function (response) { return response.json().then(function (body) { return { ok: response.ok, body: body }; }); })
+      .then(function (answer) {
+        if (!answer.ok) { result.textContent = answer.body.error || 'The import was refused.'; button.disabled = false; return; }
+        var body = answer.body;
+        result.textContent = 'Imported ' + body.submissions + ' submissions (' + body.solved + ' solved problems) for ' +
+                             body.handle + '.' + (body.new && body.new !== body.solved ? ' ' + body.new + ' newly solved since the last import.' : '');
+        history.replaceState(null, '', location.pathname);
+        form.hidden = true;
+      })
+      .catch(function () { result.textContent = 'Could not reach the server. Try again.'; button.disabled = false; });
+  });
+})();
+</script>
+{% endblock %}

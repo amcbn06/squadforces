@@ -31,7 +31,8 @@ def ensure_columns():
         "assignment_items": {"rating": "INTEGER", "source_url": "VARCHAR(500)", "starred": "BOOLEAN NOT NULL DEFAULT {false}"},
         "contest_problems": {"max_score": "INTEGER", "starred": "BOOLEAN NOT NULL DEFAULT {false}"},
         "users": {"session_version": "INTEGER NOT NULL DEFAULT 0", "last_login_at": "DATETIME", "atc_rating": "INTEGER",
-                  "cses_id": "VARCHAR(20)", "last_seen_at": "DATETIME"},
+                  "cses_id": "VARCHAR(20)", "last_seen_at": "DATETIME", "pbinfo_handle": "VARCHAR(50)",
+                  "infoarena_handle": "VARCHAR(50)"},
         "submissions": {"backfilled": "BOOLEAN NOT NULL DEFAULT {false}"},
         "hints": {
             "kind": "VARCHAR(10) NOT NULL DEFAULT 'hint'",
@@ -58,6 +59,7 @@ def ensure_columns():
             conn.execute(text("CREATE INDEX IF NOT EXISTS ix_submissions_recent ON submissions (submitted_at)"))
         if insp.has_table("users"):  # a column added to an existing table has no UNIQUE constraint of its own
             conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_cses_id ON users (cses_id)"))
+            conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_users_pbinfo_handle ON users (pbinfo_handle)"))
         # Older deploys stored solution/hint as a boolean on a since-removed column; fold it into kind.
         if "is_solution" in existing_by_table.get("hints", set()):
             conn.execute(text("UPDATE hints SET kind = 'solution' WHERE is_solution = 1"))

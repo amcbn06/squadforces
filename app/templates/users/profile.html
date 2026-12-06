@@ -52,6 +52,10 @@
           <label style="font-size:12px;">Kilonova handle <span class="meta">(optional)</span></label>
           <input type="text" name="kilonova_handle" value="{{ user.kilonova_handle or '' }}" style="font-size:13px;" />
         </div>
+        <div class="form-col">
+          <label style="font-size:12px;">infoarena handle <span class="meta">(optional)</span></label>
+          <input type="text" name="infoarena_handle" value="{{ user.infoarena_handle or '' }}" style="font-size:13px;" />
+        </div>
         <button type="submit" class="btn btn-green">Save</button>
       </form>
     </div>
@@ -64,7 +68,7 @@
 <div class="chips">
   {% for h in history_status %}
   <span class="chip chip-{{ h.key }}">
-    <strong>{{ {'codeforces': 'CF', 'atcoder': 'AC', 'kilonova': 'KN'}[h.key] }}</strong>
+    <strong>{{ {'codeforces': 'CF', 'atcoder': 'AC', 'kilonova': 'KN', 'infoarena': 'IA'}[h.key] }}</strong>
     <a href="{{ h.url }}" target="_blank" rel="noopener">{{ h.handle }}</a>
     {% if h.key == 'codeforces' and user.cf_rank %}<span class="meta">{{ user.cf_rank }}</span>{% endif %}
     {% if h.synced_at %}
@@ -96,6 +100,7 @@
       <span><i style="background:#1565C0;"></i>Codeforces</span>
       <span><i style="background:#E09000;"></i>AtCoder</span>
       <span><i style="background:#26a69a;"></i>Kilonova</span>
+      <span title="infoarena, CSES, pbinfo and any other judge"><i style="background:#8E5BC4;"></i>Other</span>
     </span>
   </div>
   <div class="box-body" style="padding:10px 14px; overflow-x:auto;">
@@ -119,7 +124,7 @@
       <tbody>
         {% for s in recent_submissions %}
         <tr>
-          <td class="l" style="white-space:nowrap;">{{ s.at.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td class="l" style="white-space:nowrap;">{{ s.at.strftime('%Y-%m-%d') if s.date_only else s.at.strftime('%Y-%m-%d %H:%M') }}</td>
           <td>{% if s.platform.icon %}<img src="/static/{{ s.platform.icon }}" class="picon" alt="{{ s.platform.label }}" title="{{ s.platform.label }}">{% else %}{{ s.platform.label }}{% endif %}</td>
           <td class="l">
             {% if s.problem_url %}<a href="{{ s.problem_url }}" target="_blank" rel="noopener">{{ s.problem }}</a>{% else %}{{ s.problem }}{% endif %}
@@ -146,9 +151,9 @@
 (function() {
   const CELL = 13, GAP = 2, STEP = CELL + GAP, DAY = 86400000;
   // Colour per judge; a day's colour is the average of these weighted by that day's solves.
-  const COLORS = { cf: [21, 101, 192], atc: [224, 144, 0], kn: [38, 166, 154] };
+  const COLORS = { cf: [21, 101, 192], atc: [224, 144, 0], kn: [38, 166, 154], other: [142, 91, 196] };
   const KEYS = Object.keys(COLORS);
-  const NAMES = { cf: 'CF', atc: 'AtC', kn: 'KN' };
+  const NAMES = { cf: 'CF', atc: 'AtC', kn: 'KN', other: 'Other' };
   const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
   // Days are UTC days throughout, matching how the server counts them.
@@ -183,7 +188,9 @@
       const day = new Date(start.getTime() + i * DAY);
       const x = Math.floor((startDow + i) / 7) * STEP, y = ((startDow + i) % 7) * STEP;
       const ds = key(day), c = data[ds];
-      const tip = count(c) ? `${ds}: ` + KEYS.filter(k => c[k]).map(k => `${NAMES[k]} ${c[k]}`).join(', ') : ds;
+      const name = k => k === 'other' && c.other_by  // the imported judges by name, e.g. "CSES 2, pbinfo 1"
+        ? Object.keys(c.other_by).map(p => `${p} ${c.other_by[p]}`).join(', ') : `${NAMES[k]} ${c[k]}`;
+      const tip = count(c) ? `${ds}: ` + KEYS.filter(k => c[k]).map(name).join(', ') : ds;
       rects += `<rect x="${x}" y="${y}" width="${CELL}" height="${CELL}" fill="${cellColor(c, theme.bg, theme.empty)}" rx="2"><title>${tip}</title></rect>`;
       if (day.getUTCMonth() !== lastMonth && day.getUTCDate() <= 7) {
         labels += `<text x="${x}" y="${H - 3}" fill="#888" font-size="10" font-family="Arial,sans-serif">${MONTHS[day.getUTCMonth()]}</text>`;
