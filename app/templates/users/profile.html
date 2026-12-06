@@ -52,6 +52,10 @@
           <label style="font-size:12px;">Kilonova handle <span class="meta">(optional)</span></label>
           <input type="text" name="kilonova_handle" value="{{ user.kilonova_handle or '' }}" style="font-size:13px;" />
         </div>
+        <div class="form-col">
+          <label style="font-size:12px;">infoarena handle <span class="meta">(optional)</span></label>
+          <input type="text" name="infoarena_handle" value="{{ user.infoarena_handle or '' }}" style="font-size:13px;" />
+        </div>
         <button type="submit" class="btn btn-green">Save</button>
       </form>
     </div>
@@ -64,7 +68,7 @@
 <div class="chips">
   {% for h in history_status %}
   <span class="chip chip-{{ h.key }}">
-    <strong>{{ {'codeforces': 'CF', 'atcoder': 'AC', 'kilonova': 'KN'}[h.key] }}</strong>
+    <strong>{{ {'codeforces': 'CF', 'atcoder': 'AC', 'kilonova': 'KN', 'infoarena': 'IA'}[h.key] }}</strong>
     <a href="{{ h.url }}" target="_blank" rel="noopener">{{ h.handle }}</a>
     {% if h.key == 'codeforces' and user.cf_rank %}<span class="meta">{{ user.cf_rank }}</span>{% endif %}
     {% if h.synced_at %}
@@ -96,7 +100,7 @@
       <span><i style="background:#1565C0;"></i>Codeforces</span>
       <span><i style="background:#E09000;"></i>AtCoder</span>
       <span><i style="background:#26a69a;"></i>Kilonova</span>
-      <span title="CSES, pbinfo and any other judge whose progress is imported"><i style="background:#8E5BC4;"></i>Other</span>
+      <span title="infoarena, CSES, pbinfo and any other judge"><i style="background:#8E5BC4;"></i>Other</span>
     </span>
   </div>
   <div class="box-body" style="padding:10px 14px; overflow-x:auto;">

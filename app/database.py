@@ -31,7 +31,8 @@ def ensure_columns():
         "assignment_items": {"rating": "INTEGER", "source_url": "VARCHAR(500)", "starred": "BOOLEAN NOT NULL DEFAULT {false}"},
         "contest_problems": {"max_score": "INTEGER", "starred": "BOOLEAN NOT NULL DEFAULT {false}"},
         "users": {"session_version": "INTEGER NOT NULL DEFAULT 0", "last_login_at": "DATETIME", "atc_rating": "INTEGER",
-                  "cses_id": "VARCHAR(20)", "last_seen_at": "DATETIME", "pbinfo_handle": "VARCHAR(50)"},
+                  "cses_id": "VARCHAR(20)", "last_seen_at": "DATETIME", "pbinfo_handle": "VARCHAR(50)",
+                  "infoarena_handle": "VARCHAR(50)"},
         "submissions": {"backfilled": "BOOLEAN NOT NULL DEFAULT {false}"},
         "hints": {
             "kind": "VARCHAR(10) NOT NULL DEFAULT 'hint'",

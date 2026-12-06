@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 
 # Platform key -> the short name the heatmap script uses for it
 HEATMAP_PLATFORMS = {"codeforces": "cf", "atcoder": "atc", "kilonova": "kn"}
-# Solves stored for any other platform (CSES and pbinfo imports, and whatever comes next) share one colour, with a
+# Solves stored for any other platform (infoarena, the CSES and pbinfo imports, whatever comes next) share one colour, with a
 # per-platform breakdown under OTHER_BY for the tooltip.
 OTHER = "other"
 OTHER_BY = "other_by"
@@ -45,8 +45,17 @@ async def user_activity(db: Session, user) -> dict[str, dict]:
         if first is not None:
             earliest = first if earliest is None else min(earliest, first)
 
+    for platform in registry.all_platforms():  # the other judges fetched by handle (infoarena)
+        if platform.key in HEATMAP_PLATFORMS or not platform.has_submissions or not platform.handle_of(user):
+            continue
+        try:
+            await submissions.refresh_user(db, user, platform, max_age=ACTIVITY_MAX_AGE)
+        except Exception:
+            logger.warning("Could not refresh %s submissions of %s for the heatmap", platform.key, user.username,
+                           exc_info=True)
+
     others = _other_platforms(db, user.id)
-    for key in others:  # imported, never fetched here, so nothing to refresh
+    for key in others:  # imports (CSES, pbinfo) and other fetched judges (infoarena)
         first = submissions.earliest_submission_at(db, user.id, key)
         if first is not None:
             earliest = first if earliest is None else min(earliest, first)

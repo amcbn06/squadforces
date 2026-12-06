@@ -47,6 +47,10 @@
           <label style="font-size:12px;">Kilonova handle <span class="meta">(optional)</span></label>
           <input type="text" name="kilonova_handle" value="{{ user.kilonova_handle or '' }}" style="font-size:13px;" />
         </div>
+        <div class="form-col">
+          <label style="font-size:12px;">infoarena handle <span class="meta">(optional)</span></label>
+          <input type="text" name="infoarena_handle" value="{{ user.infoarena_handle or '' }}" style="font-size:13px;" />
+        </div>
         <button type="submit" class="btn btn-green" style="align-self:flex-start; margin-top:2px;">Save</button>
       </form>
     </div>
@@ -75,6 +79,13 @@
      class="card" style="padding:8px 14px; display:inline-flex; align-items:center; gap:6px;">
     <span style="color:#e8c84a; font-weight:bold;">KN</span>
     <span>{{ user.kilonova_handle }}</span>
+  </a>
+  {% endif %}
+  {% if user.infoarena_handle %}
+  <a href="https://www.infoarena.ro/utilizator/{{ user.infoarena_handle }}" target="_blank"
+     class="card" style="padding:8px 14px; display:inline-flex; align-items:center; gap:6px;">
+    <span style="color:#8E5BC4; font-weight:bold;">IA</span>
+    <span>{{ user.infoarena_handle }}</span>
   </a>
   {% endif %}
 </div>

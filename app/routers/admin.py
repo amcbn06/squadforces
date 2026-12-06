@@ -59,6 +59,7 @@ async def create_user(
     cf_handle: str = Form(""),
     atcoder_handle: str = Form(""),
     kilonova_handle: str = Form(""),
+    infoarena_handle: str = Form(""),
     group_ids: list[int] = Form(default=[]),
     db: Session = Depends(get_db),
     account=Depends(require_admin),
@@ -99,6 +100,7 @@ async def create_user(
         codeforces_handle=cf_handle or None,
         atcoder_handle=atcoder_handle.strip() or None,
         kilonova_handle=kilonova_handle.strip() or None,
+        infoarena_handle=infoarena_handle.strip() or None,
         cf_rating=cf_rating,
         cf_rank=cf_rank,
     )
@@ -156,6 +158,7 @@ async def edit_user(
     cf_handle: str = Form(""),
     atcoder_handle: str = Form(""),
     kilonova_handle: str = Form(""),
+    infoarena_handle: str = Form(""),
     group_ids: list[int] = Form(default=[]),
     db: Session = Depends(get_db),
     account=Depends(require_admin),
@@ -189,6 +192,7 @@ async def edit_user(
     edit_user.full_name = full_name.strip() or None
     edit_user.atcoder_handle = atcoder_handle.strip() or None
     edit_user.kilonova_handle = kilonova_handle.strip() or None
+    edit_user.infoarena_handle = infoarena_handle.strip() or None
 
     if cf_handle != (edit_user.codeforces_handle or ""):
         edit_user.codeforces_handle = cf_handle or None

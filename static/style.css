@@ -459,6 +459,7 @@ span.star-btn { cursor: default; }
 .chip-codeforces strong { color: #1565C0; }
 .chip-atcoder strong { color: #E09000; }
 .chip-kilonova strong { color: #26a69a; }
+.chip-infoarena strong { color: #8E5BC4; }
 .stats { display: inline-flex; gap: 14px; font-weight: normal; font-size: 12px; color: var(--text-meta); }
 .stats b { color: var(--text); font-size: 14px; }
 .legend { display: inline-flex; align-items: center; gap: 12px; font-size: 11px; font-weight: normal; }

@@ -28,6 +28,7 @@ class User(Base):
     codeforces_handle = Column(String(50), nullable=True)
     atcoder_handle = Column(String(50), nullable=True)
     kilonova_handle = Column(String(50), nullable=True)
+    infoarena_handle = Column(String(50), nullable=True)
     # The number in cses.fi/user/<number>, set by the CSES import (app/cses_import.py). CSES has no API, so this is
     # not a handle the generic refresh uses; one CSES account belongs to one member.
     cses_id = Column(String(20), nullable=True, unique=True)

@@ -17,7 +17,7 @@ from app.platforms import registry
 logger = logging.getLogger(__name__)
 
 # Platforms that have submissions to load, in display order
-HISTORY_PLATFORMS = ("codeforces", "atcoder", "kilonova")
+HISTORY_PLATFORMS = ("codeforces", "atcoder", "kilonova", "infoarena")
 
 
 def handles_of(user) -> dict[str, Optional[str]]:

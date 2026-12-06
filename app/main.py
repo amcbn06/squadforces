@@ -271,6 +271,7 @@ async def register(
     cf_handle: str = Form(""),
     atcoder_handle: str = Form(""),
     kilonova_handle: str = Form(""),
+    infoarena_handle: str = Form(""),
     invite: str = Form(""),
     db: Session = Depends(get_db),
 ):
@@ -320,6 +321,7 @@ async def register(
         codeforces_handle=cf_handle or None,
         atcoder_handle=atcoder_handle.strip() or None,
         kilonova_handle=kilonova_handle.strip() or None,
+        infoarena_handle=infoarena_handle.strip() or None,
         cf_rating=cf_rating,
         cf_rank=cf_rank,
     )
@@ -429,6 +431,7 @@ async def edit_user_profile(
     cf_handle: str = Form(""),
     atcoder_handle: str = Form(""),
     kilonova_handle: str = Form(""),
+    infoarena_handle: str = Form(""),
     db: Session = Depends(get_db),
     account=Depends(require_auth),
 ):
@@ -443,6 +446,7 @@ async def edit_user_profile(
     user.full_name = full_name.strip() or None
     user.atcoder_handle = atcoder_handle.strip() or None
     user.kilonova_handle = kilonova_handle.strip() or None
+    user.infoarena_handle = infoarena_handle.strip() or None
 
     new_cf = cf_handle.strip()
     if new_cf and new_cf != user.codeforces_handle and account.user_type == "admin":
