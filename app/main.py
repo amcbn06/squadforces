@@ -24,6 +24,7 @@ from app.auth import (
 )
 from app.routers import groups, assignments, recommend
 from app.routers import cses as cses_router
+from app.routers import pbinfo as pbinfo_router
 from app.routers import invites as invites_router
 from app.routers import admin as admin_router
 from app import scheduler
@@ -129,6 +130,7 @@ app.include_router(invites_router.router)
 app.include_router(assignments.router)
 app.include_router(recommend.router)
 app.include_router(cses_router.router)
+app.include_router(pbinfo_router.router)
 app.include_router(admin_router.router)
 
 

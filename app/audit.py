@@ -32,6 +32,7 @@ ACTION_LABELS: dict[str, str] = {
     "logout": "Signed out",
     "password.change": "Changed own password",
     "cses.import": "Imported CSES progress",
+    "pbinfo.import": "Imported pbinfo history",
     "account.register": "Created an account",
     "profile.edit": "Edited a profile",
     "user.create": "Admin created a user",

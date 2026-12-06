@@ -143,8 +143,7 @@ class Importing(DbTestCase):
         self.assertEqual(cses.locked_status(item, linked, True), "Solved on CSES (from the last import)")
         self.assertIn("Import again", cses.locked_status(item, linked, False))
         self.assertIn("rankings", cses.manual_hint(item))
-        self.assertIsNone(pbinfo.locked_status(item, linked, True))             # other manual platforms are untouched
-        self.assertEqual(pbinfo.manual_hint(item), "")
+        self.assertIsNone(pbinfo.locked_status(item, linked, True))             # a CSES import doesn't lock pbinfo
 
     # later imports --------------------------------------------------------------------------------------------------
 
@@ -342,7 +341,7 @@ class CsesWeb(SiteTestCase):
         self.assertEqual(page.count('<button class="solve-toggle'), 2)           # one circle per manual row (CSES, pbinfo)
         cses_title = re.search(r'title="(Not marked\. Click to mark as solved\.[^"]*rankings[^"]*)"', page)
         self.assertIsNotNone(cses_title)                                   # the CSES circle explains itself
-        self.assertEqual(len(re.findall(r'title="Not marked\. Click to mark as solved\."', page)), 1)  # pbinfo's doesn't
+        self.assertIn("importing your pbinfo history", page)              # and so does pbinfo's
         self.assertEqual(self.mark(self.ana, aid, cses_item, uid).status_code, 303)  # and marking works
 
     def test_after_importing_the_cell_is_a_locked_tick_and_marking_by_hand_is_refused(self):

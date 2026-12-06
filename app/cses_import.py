@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 
 from app import models
 from app.platforms import cses as cses_platform
+from app.platforms import imported
 
 PLATFORM = "cses"
 MAX_SOLVED = 1000        # CSES has well under 500 tasks; this only stops absurd input
@@ -164,15 +165,7 @@ async def import_solved(db: Session, user: models.User, cses_id, raw_solved, *, 
     user.cses_id = cses_id
     db.flush()  # the results below read what was just added
 
-    items = (
-        db.query(models.AssignmentItem)
-        .join(models.Assignment, models.Assignment.id == models.AssignmentItem.assignment_id)
-        .join(models.GroupMembership, models.GroupMembership.group_id == models.Assignment.group_id)
-        .filter(models.GroupMembership.user_id == user.id, models.AssignmentItem.platform == PLATFORM,
-                models.AssignmentItem.type == "problem")
-        .all()
-    )
-    for item in items:  # every CSES task of her groups, solved or not: the import is now the truth for her
+    for item in imported.items_of_member(db, user, PLATFORM):  # every CSES task of her groups, solved or not
         cses_platform.sync_results_from_import(db, item, [user])
 
     return ImportResult(cses_id=cses_id, name=profile.name, solved=len(solved), new=len(new), baseline=baseline,

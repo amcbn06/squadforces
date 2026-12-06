@@ -78,6 +78,7 @@ async def recent_submissions(db: Session, user, limit: int = 20) -> list[dict]:
             verdict = f"PT {sub.score:g}/{sub.max_score:g}"
         rows.append({
             "at": datetime.fromtimestamp(sub.submitted_at, timezone.utc),
+            "date_only": not platform.submission_times,
             "platform": platform,
             "problem": platform.submission_problem_label(sub),
             "problem_url": platform.submission_problem_url(sub),
