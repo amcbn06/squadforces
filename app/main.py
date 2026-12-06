@@ -15,7 +15,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 load_dotenv()
 
-from app.database import engine, Base, get_db, SessionLocal, ensure_columns, migrate_groups
+from app.database import engine, Base, get_db, SessionLocal, ensure_columns, migrate_groups, migrate_old_links
 from app.templating import make_templates
 from app import models
 from app.auth import (
@@ -38,6 +38,7 @@ async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
     ensure_columns()
     migrate_groups()
+    migrate_old_links()
     dummy_hash()  # build it now, so the first login for an unknown name isn't visibly slower than later ones
 
     db = SessionLocal()
