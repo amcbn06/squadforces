@@ -80,6 +80,37 @@ def migrate_groups():
             "WHERE max_members IS NULL"), {"d": DEFAULT_GROUP_MEMBERS})
 
 
+def migrate_old_links():
+    """One-time, idempotent data step for plain links (platform "other") added before the app knew their judge (a
+    pbinfo or infoarena problem pasted before those were supported): each one that is now recognised as a problem
+    on a known judge becomes an item of that judge, so imports and fetched submissions reach it. The item keeps its
+    id, so its marks, hints, notes, star and title stay; it is synced again on the next scheduled run. Links still
+    not recognised are left alone, and a link whose problem is already in the same assignment stays a link."""
+    import logging
+    from app import models
+    from app.problems import parse_link
+    db = SessionLocal()
+    try:
+        changed = 0
+        for item in db.query(models.AssignmentItem).filter_by(platform="other").all():
+            link, _ = parse_link(item.source_url or "")
+            if link is None or link.platform == "other" or link.type != item.type:
+                continue
+            duplicate = db.query(models.AssignmentItem).filter_by(
+                assignment_id=item.assignment_id, platform=link.platform, external_id=link.external_id).first()
+            if duplicate:
+                continue
+            item.platform, item.external_id = link.platform, link.external_id
+            item.source_url = link.source_url or item.source_url
+            item.sync_status, item.last_synced_at = "done", None  # the scheduler picks it up as due
+            changed += 1
+        db.commit()
+        if changed:
+            logging.getLogger(__name__).info("Turned %d old plain links into items of their judges", changed)
+    finally:
+        db.close()
+
+
 def get_db():
     db = SessionLocal()
     try:

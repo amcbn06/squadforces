@@ -50,7 +50,7 @@ Central entities:
 - `Result` — one row per (user, item): contest rank/rating/score or problem solved/unsolved (derived from the store, or set by hand for manual platforms)
 - `ProblemResult` — one row per (user, problem-within-contest): solved bool, solve type, attempts
 
-Existing databases get new columns through `ensure_columns()` in `app/database.py` (additive `ALTER TABLE ADD COLUMN`); new tables come from `create_all`; one-time data steps go in idempotent functions called right after it (`migrate_groups()`).
+Existing databases get new columns through `ensure_columns()` in `app/database.py` (additive `ALTER TABLE ADD COLUMN`); new tables come from `create_all`; one-time data steps go in idempotent functions called right after it (`migrate_groups()`; `migrate_old_links()` turns plain `other` links that `parse_link` now recognises, such as pbinfo or infoarena problems pasted before those were supported, into items of their judge, keeping the item id and so its marks, hints and title, unless that problem is already in the same assignment).
 
 ### Groups, ownership and invites
 
