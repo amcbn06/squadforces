@@ -688,6 +688,17 @@ async def set_item_title(
     if not can_delete_item(account, item):
         raise HTTPException(status_code=403, detail="You can only rename items you added.")
     item.title = title.strip()[:MAX_TITLE_LENGTH] or None
+    if item.title:  # typed once: the same problem elsewhere in the group that has no title yet gets it too
+        unnamed = (
+            db.query(AssignmentItem)
+            .join(Assignment, Assignment.id == AssignmentItem.assignment_id)
+            .filter(Assignment.group_id == item.assignment.group_id, AssignmentItem.id != item.id,
+                    AssignmentItem.platform == item.platform, AssignmentItem.type == item.type,
+                    AssignmentItem.external_id == item.external_id, AssignmentItem.title.is_(None))
+            .all()
+        )
+        for other in unnamed:
+            other.title = item.title
     db.commit()
     return RedirectResponse(f"/assignments/{assignment_id}#item-{item_id}", status_code=303)
 

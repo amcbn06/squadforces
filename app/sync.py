@@ -25,6 +25,31 @@ logger = logging.getLogger(__name__)
 SYNC_TIMEOUT_SECONDS = 300  # 5 minutes hard cap per item
 
 
+def remembered_title(db: Session, item: models.AssignmentItem) -> Optional[str]:
+    """A title for a manual item nobody has named yet, so a problem's name is typed in once: the title the same
+    problem already has elsewhere in the group (typed text stays inside the group that typed it), else the name
+    the judge gave it in any stored submission (pbinfo and infoarena histories carry problem names)."""
+    group_id = db.get(models.Assignment, item.assignment_id).group_id
+    same = (
+        db.query(models.AssignmentItem.title)
+        .join(models.Assignment, models.Assignment.id == models.AssignmentItem.assignment_id)
+        .filter(models.Assignment.group_id == group_id, models.AssignmentItem.id != item.id,
+                models.AssignmentItem.platform == item.platform, models.AssignmentItem.type == item.type,
+                models.AssignmentItem.external_id == item.external_id, models.AssignmentItem.title.isnot(None))
+        .order_by(models.AssignmentItem.id.desc())
+        .first()
+    )
+    if same:
+        return same[0]
+    named = (
+        db.query(models.Submission.problem_name)
+        .filter(models.Submission.platform == item.platform, models.Submission.problem_key == item.external_id,
+                models.Submission.problem_name.isnot(None))
+        .first()
+    )
+    return named[0] if named else None
+
+
 class PartialSyncError(Exception):
     """Some members' submissions couldn't be refreshed. Results were still derived from what is stored."""
 
@@ -71,6 +96,8 @@ async def _sync(item: models.AssignmentItem, db: Session, max_age: Optional[time
         # nothing to fetch: titles and solved marks are entered by hand, but a platform may still turn data it was
         # given (CSES: the member's own import) into results
         await platform.sync_item(item, members, db)
+        if not item.title:
+            item.title = remembered_title(db, item)
         return
 
     kwargs = {} if max_age is None else {"max_age": max_age}
