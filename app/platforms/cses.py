@@ -1,14 +1,19 @@
-"""CSES: no API, so titles are entered by hand and solved status is marked by hand, or comes from the member's own
-browser: app/cses_import.py takes the solved list a member's bookmarklet reads off their logged-in CSES page and
-stores it as submissions, which this module turns into Result rows for the items that name those tasks."""
+"""CSES: no API, so titles come from the public problem list (app/scraper/cses.py), and solved status is marked by
+hand or comes from the member's own browser: app/cses_import.py takes the solved list a member's bookmarklet reads
+off their logged-in CSES page and stores it as submissions, which this module turns into Result rows for the items
+that name those tasks."""
 from __future__ import annotations
 
+import logging
 import re
 from typing import Optional
 from urllib.parse import ParseResult, urlparse
 
 from app.platforms import imported
 from app.platforms.base import ParsedLink, Platform
+from app.scraper import cses as api
+
+logger = logging.getLogger(__name__)
 
 CSES = "cses"
 
@@ -62,7 +67,16 @@ class Cses(Platform):
         return f"CSES {item.external_id}"
 
     async def sync_item(self, item, members: list, db) -> None:
+        if not item.title:
+            try:
+                item.title = (await api.task_names()).get(item.external_id)
+            except Exception:
+                logger.warning("Could not read the CSES task list for %s", item.external_id, exc_info=True)
         sync_results_from_import(db, item, members)
+
+    async def fetch_problem_names(self, keys: list[str]) -> dict[str, str]:
+        names = await api.task_names()
+        return {k: names[k] for k in keys if k in names}
 
     def locked_status(self, item, user, solved: bool) -> Optional[str]:
         if not user.cses_id:
